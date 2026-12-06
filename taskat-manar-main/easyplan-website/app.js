@@ -1,6 +1,6 @@
 /* =========================================================
-   EasyPlan — simple project management (front-end demo)
-   Data is stored in the browser (localStorage).
+   EasyPlan — simple project management
+   Data is stored in SQLite via server.py (with localStorage fallback).
    ========================================================= */
 
 const DB_KEY = 'easyplan_db';
@@ -67,7 +67,16 @@ function loadDB() {
   try { return JSON.parse(raw); } catch { return seedDB(); }
 }
 let db = loadDB();
-const save = () => localStorage.setItem(DB_KEY, JSON.stringify(db));
+const save = () => {
+  localStorage.setItem(DB_KEY, JSON.stringify(db));
+  if (location.protocol.startsWith('http')) {
+    fetch('/api/db', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(db)
+    }).catch((err) => console.error('Failed to save to database:', err));
+  }
+};
 
 /* current logged-in user (email stored in session) */
 let currentUser = null;
@@ -840,4 +849,19 @@ document.addEventListener('change', (e) => {
 });
 
 /* ---------- start ---------- */
-render();
+async function startApp() {
+  if (location.protocol.startsWith('http')) {
+    try {
+      const res = await fetch('/api/db', { cache: 'no-store' });
+      if (res.ok) {
+        db = await res.json();
+        localStorage.setItem(DB_KEY, JSON.stringify(db));
+        restoreSession();
+      }
+    } catch (err) {
+      console.warn('Using localStorage fallback:', err);
+    }
+  }
+  render();
+}
+startApp();
