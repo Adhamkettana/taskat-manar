@@ -1,1 +1,1 @@
-python -m http.server 8123 --bind 0.0.0.0
+python easyplan-website/server.py
